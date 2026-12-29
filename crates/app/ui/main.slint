@@ -392,6 +392,11 @@ export component Main inherits Window {
     in property <string> now-id;
     in property <string> now-title;
     in property <string> now-artist;
+    in property <string> version;
+    in property <bool> updates;        // whether this copy can update itself
+    in property <bool> auto-update;
+    in property <string> update-status;
+    in property <string> update;       // the version that is ready
     in property <string> notice;       // shown in place of the artist
     in property <bool> playing;
     in property <float> progress;
@@ -424,6 +429,9 @@ export component Main inherits Window {
     callback choose-size(int);         // 1 larger, -1 smaller, 0 as Windows has it
     callback choose-contrast(bool);
     callback rescaled;                 // Windows draws the window at another scale
+    callback choose-auto-update(bool);
+    callback check-update;
+    callback install-update;
     callback sign-out;
     callback seek-line(int);
     callback switch-plugin(int, string, string);
@@ -606,6 +614,13 @@ export component Main inherits Window {
                             if hide-keys.has-focus: Ring { border-radius: 13px; }
                             hide := TouchArea { clicked => { root.show-cover(false); } }
                         }
+                    }
+                    Rectangle { height: 0px; accessible-role: text; accessible-label: root.update != "" ? "Update " + root.update + " is ready" : ""; accessible-live-region: polite; }
+                    if root.update != "": HorizontalLayout {
+                        height: 30px;
+                        padding-left: 16px;
+                        alignment: start;
+                        Link { tab: true; text: "Update ready: restart"; ink: Theme.accent; font-size: 12px; clicked => { root.install-update(); } }
                     }
                     HorizontalLayout {
                         padding-left: 16px;
@@ -1105,6 +1120,11 @@ export component Main inherits Window {
                             application := Field { hint: "Application ID, from discord.com/developers"; accepted => { root.switch-plugin(2, self.text, ""); } }
                             HorizontalLayout { alignment: start; TextButton { text: "Turn on"; clicked => { root.switch-plugin(2, application.text, ""); } } }
                         }
+                        HorizontalLayout { height: 42px; padding-left: 16px; padding-top: 8px; Label { text: "VERSION " + root.version; font-size: 11px; color: Theme.dim; } }
+                        if !root.updates: HorizontalLayout { height: 34px; padding-left: 16px; Label { text: "Built from source, so it does not update itself"; color: Theme.dim; font-size: 12px; } }
+                        if root.updates: PluginItem { name: "Update automatically"; state: { on: root.auto-update, status: root.update-status }; switched => { root.choose-auto-update(!root.auto-update); } }
+                        if root.updates && root.update == "": SideItem { text: "Check for updates now"; clicked => { root.check-update(); } }
+                        if root.update != "": SideItem { text: "Restart to update to " + root.update; clicked => { root.install-update(); } }
                         HorizontalLayout { height: 42px; padding-left: 16px; padding-top: 8px; Label { text: "ACCOUNT"; font-size: 11px; color: Theme.dim; } }
                         if !root.signed-out: SideItem { text: "Sync library now"; clicked => { root.sync(); } }
                         if !root.no-account: SideItem { text: "Sign out on this PC"; clicked => { root.sign-out(); content.focus(); } }

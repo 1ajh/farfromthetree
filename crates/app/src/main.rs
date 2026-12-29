@@ -14,6 +14,7 @@ mod sync;
 mod text;
 #[cfg(test)]
 mod ui_tests;
+mod update;
 mod worker;
 
 slint::include_modules!();
@@ -111,6 +112,12 @@ struct App {
     /// Set by signing out: stops the sync that runs.
     stop_sync: RefCell<Arc<AtomicBool>>,
     started: Cell<Option<std::time::Instant>>,
+    /// Whether to look for updates unasked, for the thread that does.
+    auto_update: Arc<AtomicBool>,
+    /// Asks it to look now; None in a copy that does not update itself.
+    look: Option<Sender<()>>,
+    /// Close to let the update take over.
+    updating: Cell<bool>,
 }
 
 fn main() -> Result<()> {
@@ -120,6 +127,17 @@ fn main() -> Result<()> {
     // FARFROMTHETREE_TIMING prints when the list is ready, for the speed measurements.
     let started = std::env::var_os("FARFROMTHETREE_TIMING").map(|_| std::time::Instant::now());
     let saved = settings::load(&settings::path());
+    let folder = update::Folder::own();
+    if let Some(folder) = &folder {
+        folder.recover(update::VERSION);
+        if saved.update && folder.ready(update::VERSION).is_some() {
+            match folder.take_over() {
+                Ok(true) => return Ok(()),
+                Ok(false) => eprintln!("the update did not start"),
+                Err(e) => eprintln!("the update could not be installed: {e:#}"),
+            }
+        }
+    }
     text::follow_windows();
     let ui = Main::new()?;
     let asks = worker::spawn(|answer| on_ui(move |app| app.answer(answer)));
@@ -140,6 +158,11 @@ fn main() -> Result<()> {
     if let Some(accent) = colour(&saved.accent) {
         ui.global::<Theme>().set_accent(accent);
     }
+    let auto_update = Arc::new(AtomicBool::new(saved.update));
+    ui.set_version(update::VERSION.into());
+    ui.set_updates(folder.is_some());
+    ui.set_auto_update(saved.update);
+    let look = folder.clone().map(|folder| update::watch(folder, auto_update.clone(), |news| on_ui(move |app| app.update_news(news))));
     let app = Rc::new(App {
         ui: ui.clone_strong(),
         rows,
@@ -166,6 +189,9 @@ fn main() -> Result<()> {
         busy: Cell::new(false),
         stop_sync: RefCell::default(),
         started: Cell::new(started),
+        auto_update,
+        look,
+        updating: Cell::new(false),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     connect(&ui, &app);
@@ -186,12 +212,33 @@ fn main() -> Result<()> {
     let _ = app.asks.send(if signed_out && !from_env { Ask::Forget } else { Ask::Reload });
     app.refresh();
     // Once the window is there: only then is its monitor known.
-    slint::Timer::single_shot(std::time::Duration::ZERO, || on_ui(App::resize));
+    let shown = folder.clone();
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        on_ui(App::resize);
+        if let Some(folder) = shown {
+            if let Some(version) = folder.ready(update::VERSION) {
+                on_ui(|app| app.update_news(update::News::Ready(version)));
+            }
+            std::thread::spawn(move || folder.started(update::VERSION));
+        }
+    });
     ui.run()?;
     // Lets go of the engine, which ends its process.
     APP.with(|a| a.borrow_mut().take());
     let settings = app.settings.borrow().clone();
-    settings::save(&settings::path(), &settings)
+    let saved = settings::save(&settings::path(), &settings);
+    if let Some(folder) = folder.filter(|_| app.updating.get()) {
+        let _ = ui.hide();
+        // The engine ends and the lists are let go of before the new version wants them.
+        drop((ui, app));
+        if !folder.take_over().unwrap_or_else(|e| {
+            eprintln!("the update could not be installed: {e:#}");
+            false
+        }) {
+            std::process::Command::new(std::env::current_exe()?).spawn()?;
+        }
+    }
+    saved
 }
 
 fn colour(hex: &str) -> Option<slint::Color> {
@@ -323,6 +370,20 @@ fn connect(ui: &Main, app: &Rc<App>) {
         if let Some(ms) = start {
             app.act(|p| p.seek(f64::from(ms) / 1000.0));
         }
+    });
+    on!(on_choose_auto_update, |app, on| {
+        app.settings.borrow_mut().update = on;
+        app.auto_update.store(on, Ordering::Relaxed);
+        app.ui.set_auto_update(on);
+        app.save();
+        if on {
+            app.look_for_update();
+        }
+    });
+    on!(on_check_update, |app| app.look_for_update());
+    on!(on_install_update, |app| {
+        app.updating.set(true);
+        let _ = slint::quit_event_loop();
     });
     on!(on_sign_out, |app| {
         app.act(Player::clear);
@@ -895,6 +956,26 @@ impl App {
                 Err(e) => app.set_busy(false, &format!("The sign-in window did not open: {e}")),
             });
         });
+    }
+
+    fn look_for_update(&self) {
+        if let Some(look) = &self.look {
+            let _ = look.send(());
+        }
+    }
+
+    fn update_news(&self, news: update::News) {
+        use update::News;
+        let status = match &news {
+            News::Checking => "Checking...".into(),
+            News::Current => "Up to date".into(),
+            News::Ready(version) => format!("{version} is ready"),
+            News::Failed(why) => format!("Not updated: {why}"),
+        };
+        self.ui.set_update_status(status.into());
+        if let News::Ready(version) = news {
+            self.ui.set_update(version.into());
+        }
     }
 
     /// Saves in the background; closing the window saves once more, and waits.

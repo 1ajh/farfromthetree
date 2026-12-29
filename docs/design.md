@@ -57,6 +57,21 @@ service has it. Both services recognise one sent twice by its start time.
 `crates/net` is the only way to make a request. It checks the host where names are resolved, so
 redirects are covered. Sign-ins are encrypted with DPAPI (`crates/secrets`).
 
+## Updates
+
+`update.rs` reads `update.txt` from the latest GitHub release: a version, and the length and SHA-256 of
+its zip, signed with Ed25519. The public key is `crates/app/update.pub`. The private one is the Actions
+secret `UPDATE_KEY`, which only the workflow's `draft` job sees, and which nothing from the build runs
+in. The version is part of what is signed, so an old release cannot be passed off as a new one.
+
+The zip is unpacked into `update` beside the program. At the next start the files change places, the
+program last, and the old program waits until the new one has shown its window. If it ends first, or
+takes a minute, the old files come back and that version is not tried again. A list written before the
+first move lets the next start undo a change that a power cut interrupted.
+
+To release: set `version` in `Cargo.toml`, tag it `v` and the same number, and publish the draft. A lost
+key means everyone has to download the next version by hand, so keep a copy of it.
+
 ## Later, maybe
 
 Radio, library editing, plugins from outside the program.

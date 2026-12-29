@@ -21,6 +21,7 @@ webview in the player. True black, keyboard friendly, free and open source.
 - Scrobbling to **Last.fm** and **ListenBrainz**, kept while you are offline and sent later
 - **Discord** Rich Presence, off unless you turn it on
 - A pure black theme with a choice of accent colours
+- Updates itself, with signed releases, unless you turn that off
 - Sizes from 80% to 225%, higher contrast, and full use by keyboard: see [Accessibility](#accessibility)
 
 It does not do lossless or Atmos (Apple only licenses 256 kbps AAC to this kind of player), radio,
@@ -45,9 +46,12 @@ The engine is a process of its own. It exits a minute after you pause and picks 
 
 ## Privacy
 
-- No analytics, crash reports or update checks.
-- The player and its engine can only reach Apple's hosts, and Last.fm or ListenBrainz once you
-  connect them. Discord is reached through the app on your PC.
+- No analytics or crash reports.
+- A released copy looks for a new version on GitHub when it opens and once a day after that. It sends
+  nothing about you or what you play, but GitHub sees your IP address, as any site does. You can turn
+  this off in Settings. A copy built from source never does it.
+- The player and its engine can only reach Apple's hosts, GitHub's for updates, and Last.fm or
+  ListenBrainz once you connect them. Discord is reached through the app on your PC.
 - The sign-in window shows Apple's own page. It blocks Apple's metrics hosts and deletes its browser
   data when it is done.
 - Apple is not sent play reports. The price: songs you play here may not show up in Recently
@@ -70,6 +74,13 @@ cd farfromthetree
 cargo build --release --workspace
 target\release\farfromthetree.exe
 ```
+
+### Updates
+
+A released copy downloads a new version in the background and changes over the next time it opens, or
+when you press "Update ready: restart". It only takes a version signed with this project's key, never
+an older one, and goes back to the one you had if the new one does not start. It needs to be in a
+folder you can write to. A copy built from source does not update itself: pull and build again.
 
 ## Keys
 

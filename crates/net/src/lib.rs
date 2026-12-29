@@ -14,6 +14,9 @@ pub const LASTFM: &[&str] = &["ws.audioscrobbler.com"];
 /// ListenBrainz's API.
 pub const LISTENBRAINZ: &[&str] = &["api.listenbrainz.org"];
 
+/// This project's releases: the site, and where it keeps their files.
+pub const GITHUB: &[&str] = &["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"];
+
 /// Whether `host` is one of `allowed` or a subdomain of one.
 pub fn host_allowed(host: &str, allowed: &[&str]) -> bool {
     let host = host.to_ascii_lowercase();

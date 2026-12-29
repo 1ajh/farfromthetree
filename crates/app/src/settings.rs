@@ -22,11 +22,22 @@ pub struct Settings {
     pub size: Option<u16>,
     /// Stronger greys and lines; None follows Windows' contrast themes.
     pub contrast: Option<bool>,
+    /// Look for new versions and install them.
+    pub update: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { volume: 0.5, output: None, accent: "#ff7a45".into(), discord: false, cover: true, size: None, contrast: None }
+        Settings {
+            volume: 0.5,
+            output: None,
+            accent: "#ff7a45".into(),
+            discord: false,
+            cover: true,
+            size: None,
+            contrast: None,
+            update: true,
+        }
     }
 }
 
@@ -80,6 +91,7 @@ mod tests {
             cover: false,
             size: Some(150),
             contrast: Some(true),
+            update: false,
         };
         save(&file, &s).unwrap();
         assert_eq!(load(&file), s);

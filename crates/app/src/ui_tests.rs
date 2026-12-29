@@ -62,7 +62,7 @@ impl Bench {
         }
         note! {
             on_show(id) "show"; on_play(i) "play"; on_follow(i, artist) "follow"; on_open_card(s, c) "card"; on_card_artist(s, c) "card artist";
-            on_choose_size(by) "size"; on_choose_contrast(on) "contrast"; on_show_cover(on) "cover"; on_choose_accent(i) "accent"; on_set_volume(v) "volume"; on_toggle() "toggle"; on_next() "next";
+            on_choose_size(by) "size"; on_choose_contrast(on) "contrast"; on_show_cover(on) "cover"; on_choose_accent(i) "accent"; on_choose_auto_update(on) "auto update"; on_check_update() "check"; on_install_update() "install"; on_set_volume(v) "volume"; on_toggle() "toggle"; on_next() "next";
             on_enqueue(i, next) "enqueue"; on_queue_jump(i) "jump"; on_queue_remove(i) "remove"; on_queue_artist(i) "queue artist"; on_back() "back"; on_sort_by(i) "sort";
             on_sync() "sync"; on_toggle_shuffle() "shuffle"; on_previous() "previous"; on_cycle_repeat() "repeat";
         }
@@ -136,10 +136,35 @@ fn tab_reaches_the_settings() {
         b.ui.set_panel(3);
         b.ui.set_size(100);
         b.ui.set_own_size(true);
+        b.ui.set_updates(true);
     });
-    for what in ["accent argb(255, 0, 0, 255)", "size 0", "size -1", "size 1", "contrast true", "cover true", "sync"] {
+    for what in
+        ["auto update true", "check", "accent argb(255, 0, 0, 255)", "size 0", "size -1", "size 1", "contrast true", "cover true", "sync"]
+    {
         assert!(done.iter().any(|d| d == what), "nothing reaches \"{what}\": {done:?}");
     }
+}
+
+fn narrow(b: &Bench) {
+    let window = b.ui.window();
+    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.5 });
+    window.dispatch_event(WindowEvent::Resized { size: slint::LogicalSize::new(733.0, 480.0) });
+}
+
+#[test]
+fn an_update_is_offered_once_it_is_ready() {
+    let has = |done: &[String], what: &str| done.iter().any(|d| d == what);
+    assert!(!has(&stops(|_| ()), "install"));
+    assert!(has(&stops(|b| b.ui.set_update("0.2.0".into())), "install"), "in the sidebar");
+    let settings = stops(|b| {
+        // Too narrow for the sidebar.
+        narrow(b);
+        b.ui.set_updates(true);
+        b.ui.set_update("0.2.0".into());
+        b.ui.set_panel(3);
+    });
+    assert!(has(&settings, "install"), "and in Settings: {settings:?}");
+    assert!(!has(&settings, "check"));
 }
 
 #[test]
@@ -255,11 +280,6 @@ fn the_filter_keeps_its_letters() {
 
 #[test]
 fn the_sidebar_makes_room_for_a_panel_in_a_narrow_window() {
-    fn narrow(b: &Bench) {
-        let window = b.ui.window();
-        window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.5 });
-        window.dispatch_event(WindowEvent::Resized { size: slint::LogicalSize::new(733.0, 480.0) });
-    }
     let home = |done: Vec<String>| done.iter().any(|d| d == "show home");
     assert!(home(stops(narrow)));
     assert!(!home(stops(|b| {
