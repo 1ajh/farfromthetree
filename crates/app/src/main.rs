@@ -353,7 +353,14 @@ fn connect(ui: &Main, app: &Rc<App>) {
         app.resize();
         app.save();
     });
-    on!(on_rescaled, |app| app.resize());
+    {
+        let weak = Rc::downgrade(app);
+        access::on_rescaled(ui, move || {
+            if let Some(app) = weak.upgrade() {
+                app.resize();
+            }
+        });
+    }
     on!(on_choose_contrast, |app, on| {
         app.settings.borrow_mut().contrast = Some(on);
         app.ui.global::<Theme>().set_strong(on);

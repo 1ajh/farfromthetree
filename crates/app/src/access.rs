@@ -39,6 +39,16 @@ fn room(now: PhysicalSize, scale: f32) -> PhysicalSize {
     PhysicalSize::new(now.width.max(least(SMALLEST.0)), now.height.max(least(SMALLEST.1)))
 }
 
+/// Calls `then` after Windows changes the window's scale or its width. Not at once: Slint can say so
+/// halfway through drawing, and a new scale then leaves text of the old one in the picture.
+pub fn on_rescaled(ui: &crate::Main, then: impl Fn() + 'static) {
+    let then = std::rc::Rc::new(then);
+    ui.on_rescaled(move || {
+        let then = then.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || then());
+    });
+}
+
 /// Draws the window at `percent` of its usual size on the monitor it is on. Says whether that
 /// changed anything.
 pub fn resize(window: &Window, percent: u16) -> bool {

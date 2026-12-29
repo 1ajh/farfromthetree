@@ -19,6 +19,7 @@ fn model<T: Clone + 'static>(items: impl IntoIterator<Item = T>) -> ModelRc<T> {
 }
 
 struct Bench {
+    window: Rc<MinimalSoftwareWindow>,
     ui: Main,
     done: Rc<RefCell<Vec<String>>>,
 }
@@ -69,7 +70,7 @@ impl Bench {
         ui.show().unwrap();
         window.set_size(PhysicalSize::new(1100, 720));
         ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
-        Bench { ui, done }
+        Bench { window, ui, done }
     }
 
     fn key(&self, key: impl Into<SharedString>) {
@@ -299,6 +300,40 @@ fn the_volume_is_all_there_in_the_smallest_window() {
     window.dispatch_event(WindowEvent::PointerReleased { position, button });
     let volume: f32 = b.done().last().and_then(|d| d.strip_prefix("volume ")?.parse().ok()).expect("the slider ends there");
     assert!(volume > 0.9, "{volume}");
+}
+
+#[test]
+fn the_size_does_not_change_halfway_through_a_picture() {
+    let picture = |sized: bool| {
+        std::thread::spawn(move || {
+            let b = Bench::new();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); 1100 * 720];
+            let scale = |ui: &Main| {
+                ui.window().dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 1.25 });
+                ui.window().dispatch_event(WindowEvent::Resized { size: slint::LogicalSize::new(880.0, 576.0) });
+            };
+            if sized {
+                scale(&b.ui);
+            } else {
+                let ui = b.ui.as_weak();
+                crate::access::on_rescaled(&b.ui, move || scale(&ui.unwrap()));
+                b.ui.window().dispatch_event(WindowEvent::Resized { size: slint::LogicalSize::new(1000.0, 720.0) });
+            }
+            for _ in 0..3 {
+                b.window.request_redraw();
+                b.window.draw_if_needed(|renderer| {
+                    renderer.render(&mut pixels, 1100);
+                });
+                slint::platform::update_timers_and_animations();
+            }
+            assert_eq!(b.ui.window().scale_factor(), 1.25);
+            pixels
+        })
+        .join()
+        .unwrap()
+    };
+    let wrong = picture(true).iter().zip(picture(false)).filter(|(a, b)| **a != *b).count();
+    assert_eq!(wrong, 0, "pixels are left from the size before");
 }
 
 /// WCAG's contrast between two colours.
