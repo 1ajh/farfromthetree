@@ -65,8 +65,14 @@ Signing in uses Apple's own page, in a separate program that is the only one wit
 
 ## Install
 
-There is no release yet. To build it you need Windows 10 (2004 or later) or 11,
-[Rust](https://rustup.rs) 1.95 or later, and the Visual Studio C++ build tools with a Windows SDK:
+You need Windows 10 (2004 or later) or 11, and an Apple Music subscription. Download the zip from the
+[latest release](https://github.com/1ajh/farfromthetree/releases/latest), unpack it into a folder you
+can write to, and open `farfromthetree.exe`. The programs carry no Windows code-signing certificate, so
+SmartScreen may warn about them.
+
+### Build it yourself
+
+You need [Rust](https://rustup.rs) 1.95 or later and the Visual Studio C++ build tools with a Windows SDK:
 
 ```
 git clone https://github.com/1ajh/farfromthetree
