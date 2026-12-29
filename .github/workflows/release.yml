@@ -25,6 +25,9 @@ jobs:
       - name: Pack
         shell: pwsh
         run: |
+          # A fresh Windows does not have these; see .cargo/config.toml.
+          $needs = Get-ChildItem target/release/farfromthetree*.exe | Select-String -SimpleMatch 'vcruntime140', 'msvcp140' -List
+          if ($needs) { throw "needs Microsoft's runtime: $($needs.Path)" }
           $name = "farfromthetree-$env:GITHUB_REF_NAME-windows-x64"
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item target/release/farfromthetree.exe, target/release/farfromthetree-engine.exe, target/release/farfromthetree-signin.exe, README.md, LICENSE, NOTICE.md, crates/media/LICENSE-MPL-2.0.txt $name
