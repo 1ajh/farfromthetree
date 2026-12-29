@@ -16,7 +16,7 @@ farfromthetree-plugins = { path = "../plugins" }
 farfromthetree-protocol = { path = "../protocol" }
 farfromthetree-secrets = { path = "../secrets" }
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 raw-window-handle = "0.6"
 ring = "0.17"
